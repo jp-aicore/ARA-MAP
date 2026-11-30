@@ -1,9 +1,10 @@
 # ARA Map — guía para agentes
 
-Instrucciones compartidas para cualquier agente de IA (Claude Code, Codex u
-otro) que trabaje en este repositorio, en cualquier computadora. Aquí van las
-reglas estables. El estado del trabajo en curso vive en los pull requests, no
-en este archivo.
+Reglas del proyecto para Claude Code, el responsable técnico de este
+repositorio, en cualquier computadora o sesión. `CLAUDE.md` las importa; viven
+en `AGENTS.md` para que cualquier herramienta las lea igual. Aquí van las reglas
+estables. El estado del trabajo en curso vive en los pull requests, no en este
+archivo.
 
 ARA Map es el portal privado definitivo para registrar terrenos, editar su
 tabla y adjuntar PDF y KMZ. El sitio vigente es
@@ -13,10 +14,27 @@ Storage privado. La ejecución local usa SQLite y archivos locales de prueba.
 [README.md](README.md) describe el producto y
 [docs/DESARROLLO.md](docs/DESARROLLO.md) explica cómo trabajar en él.
 
-No hay asignaciones vigentes por «Team A / Team B». Se trabaja directamente
-con developers Claude Code, por cambios pequeños y pull requests. Los reportes
-anteriores se retiraron de `main` y se conservan como evidencia histórica, no
-como tareas pendientes ([docs/HISTORIAL.md](docs/HISTORIAL.md)).
+## Roles
+
+- **Propietario (Andre07-hash).** Decide qué se hace, en qué orden y cuándo se
+  publica. Administra Render, Neon, Supabase y las cuentas del sitio, y es quien
+  publica en Render. Su instrucción directa tiene prioridad sobre cualquier
+  documento.
+- **Claude Code, responsable técnico.** Convierte cada tarea del propietario en
+  cambios pequeños: planea, implementa, prueba, revisa su propio trabajo con el
+  rigor de una revisión externa, abre el PR, espera CI verde y lo fusiona.
+  También mantiene la documentación, ordena PRs y ramas, y se encarga de lo que
+  el repositorio necesite para avanzar. Puede apoyarse en subagentes para
+  investigar o revisar, pero la sesión que lleva la tarea responde por ella.
+- **Lo que Claude Code pregunta antes de hacer:** alcance o prioridad dudosos,
+  cambios de producto que admitan varias lecturas, y todo lo que toque
+  producción, datos o cuentas alojadas, infraestructura, costos o el historial
+  compartido (borrar ramas ajenas, reescribir commits).
+
+No hay supervisor ni developers aparte. La etapa en que Codex supervisaba y
+Claude Code desarrollaba en «Team A / Team B» terminó. Sus reportes se
+retiraron de `main` y se conservan como evidencia histórica, no como tareas
+pendientes ([docs/HISTORIAL.md](docs/HISTORIAL.md)).
 
 ## Antes de empezar
 
@@ -26,9 +44,10 @@ como tareas pendientes ([docs/HISTORIAL.md](docs/HISTORIAL.md)).
 2. Lee `docs/DESARROLLO.md` y la tarea actual del propietario. `main` es la
    base única de los cambios nuevos; Render publica desde esa rama. Los
    checkpoints y protocolos A/B anteriores no sustituyen estas instrucciones.
-3. Revisa los pull requests abiertos (`gh pr list`) para no duplicar ni pisar
-   trabajo en curso. Un PR abierto puede traer instrucciones más nuevas que
-   `main`.
+3. Revisa los pull requests abiertos (`gh pr list` o las herramientas de
+   GitHub de la sesión) para no duplicar ni pisar trabajo en curso. Los PRs
+   marcados «[PAUSADO]» esperan una decisión del propietario; no se retoman
+   sin una tarea nueva.
 4. Una instrucción directa del dueño del proyecto tiene prioridad sobre
    cualquier documento.
 
@@ -72,8 +91,8 @@ fallar en el PR. Las pruebas de navegador de `tests/e2e/` son opcionales.
 Estas reglas no admiten excepción sin autorización explícita del dueño.
 
 - **Publicación manual en Render.** Fusionar a `main` no publica nada:
-  auto-deploy permanece apagado. El responsable publica un SHA revisado y con
-  CI verde cuando la tarea del propietario autoriza la publicación. Tener
+  auto-deploy permanece apagado. El propietario publica un SHA revisado y con
+  CI verde; Claude Code le entrega ese SHA con su nota de despliegue. Tener
   permiso de escritura en GitHub no otorga acceso a Render ni a los secretos.
 - **No ejecutar `scripts/migrate_cloud.py` ni `scripts/setup_cloud.py` sin
   `--url-env` apuntando a una base desechable.** Sin esa opción pueden usar la
@@ -93,26 +112,40 @@ Estas reglas no admiten excepción sin autorización explícita del dueño.
 
 ## Flujo de trabajo
 
-- Una rama por cambio, creada desde `origin/main`:
-  `<herramienta-o-autor>/<tema-en-kebab-case>`, por ejemplo
-  `claude/excel-onedrive-refresh` o `codex/safe-error-responses`.
+- Una rama por cambio, creada desde `origin/main`, con prefijo `claude/` y el
+  tema en kebab-case, por ejemplo `claude/excel-onedrive-refresh`. Si la sesión
+  ya trae asignada una rama `claude/…`, se usa esa.
 - Nunca hacer push directo a `main`. `main` no tiene protección de rama, así
   que esta regla depende de quien trabaja.
-- Abrir un pull request y esperar los checks de GitHub Actions en verde antes
-  de fusionar. Marcar como draft lo que no está probado.
-- Quién fusiona: Andre07-hash integra los PRs. Además, jp7ao puede fusionar
-  sus propios PRs a `main` sin esperarlo, con los checks en verde y la revisión
-  hecha, por merge commit (`gh pr merge N --merge --delete-branch`), nunca con
-  push directo. Fusionar no publica: desplegar en Render sigue siendo del
-  responsable, con autorización de publicación.
-- Correr `./verificar.sh` antes de cada push.
+- Abrir un pull request contra `main`. Marcar como draft lo que no está probado.
+- Fusionar: Claude Code fusiona su propio PR cuando los checks de GitHub
+  Actions están en verde y su autorrevisión no deja hallazgos de acceso
+  indebido, pérdida de datos ni flujos esenciales rotos. Siempre por merge
+  commit (`gh pr merge N --merge --delete-branch` o la herramienta de GitHub
+  equivalente), nunca con push directo ni con checks fallidos u omitidos.
+  Fusionar no publica: desplegar en Render es del propietario.
 - Commits pequeños con mensaje en inglés que diga qué cambia y por qué.
-- Al terminar, reportar el PR, SHA, comportamiento cambiado, pruebas afectadas
-  y límites. Distinguir pruebas locales, CI y comprobación publicada.
+- Al terminar, reportar al propietario el PR, el SHA fusionado, el
+  comportamiento cambiado, las pruebas y los límites, y si hace falta publicar:
+  la nota de despliegue (migraciones, variables, orden). Distinguir pruebas
+  locales, CI y comprobación publicada.
 - Revisión proporcional: bloquear acceso indebido, pérdida de datos y flujos
   esenciales rotos. Reutilizar evidencia del código que no cambió; no repetir
   suites grandes de navegador o memoria por mejoras menores sin una razón.
 - No reescribir historial compartido ni forzar push sobre ramas ajenas.
+
+## Pruebas y diagnóstico
+
+- Durante el trabajo, ejecutar las pruebas del área afectada. Antes de abrir o
+  fusionar el PR, `./verificar.sh` (o sus pasos equivalentes si no hay zsh).
+- Si falla CI o una ejecución local, leer primero el log y reproducir los tests
+  fallidos por nombre (`python3 -m unittest tests.test_modulo.Clase.test_caso`)
+  en el entorno que falló; para Postgres, sólo con una base desechable. No
+  lanzar la suite completa para descubrir qué falló.
+- Ampliar a un módulo o suite sólo con un motivo concreto (estado compartido,
+  cambio transversal, un fallo que las pruebas dirigidas no explican).
+- Una prueba omitida no cuenta como aprobada. Registrar en el PR qué se
+  ejecutó y qué quedó sin comprobar.
 
 ## Convenciones de código
 

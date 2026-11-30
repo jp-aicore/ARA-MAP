@@ -33,7 +33,7 @@ si van a decidir algo con ellos.
 ## Publicar
 
 La publicación es manual: auto-deploy está apagado y fusionar a `main` no
-publica nada. El responsable publica en Render un SHA de `main` revisado y con
+publica nada. El propietario publica en Render un SHA de `main` revisado y con
 CI verde. Un cambio de esquema es un paso de release: llega con su migración y
 una nota para quien despliega. Ver [DESARROLLO.md](DESARROLLO.md) y
 [AGENTS.md](../AGENTS.md).
