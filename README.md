@@ -29,7 +29,8 @@ nombre conserve «piloto».
 Repositorio: [jp-aicore/ARA-MAP](https://github.com/jp-aicore/ARA-MAP).
 La rama **`main`** es la base única para el trabajo nuevo y la rama de Render.
 Las entregas aceptadas del antiguo piloto se conservan con su historial.
-No hay división vigente por equipos A/B.
+Claude Code lleva el desarrollo como responsable técnico; el propietario decide
+prioridades y publica. No hay división vigente por equipos A/B.
 
 - [Guía para developers](docs/DESARROLLO.md): clon, entorno local, pruebas,
   pull requests, permisos y publicación.

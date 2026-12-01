@@ -6,10 +6,13 @@ El sitio https://ara-map-piloto.onrender.com/ es el producto definitivo.
 `main` contiene el trabajo aceptado y es la rama de publicación en Render.
 El despliegue es manual; auto-deploy queda apagado.
 
-Se trabaja directamente con developers Claude Code. No hay tareas ni
-responsabilidades vigentes divididas en Team A / Team B. Los reportes de esas
-entregas son antecedentes: no repetirlas ni volver a fusionar sus candidatos.
-Se retiraron de `main`; [HISTORIAL.md](HISTORIAL.md) dice dónde consultarlos.
+Claude Code es el responsable técnico: planea, implementa, prueba, revisa y
+fusiona cada cambio. El propietario decide prioridades, administra los
+proveedores y publica en Render. Los roles completos están en
+[AGENTS.md](../AGENTS.md#roles). La etapa con Codex como supervisor y los
+equipos A/B terminó; sus reportes son antecedentes: no repetir esas entregas
+ni volver a fusionar sus candidatos. Se retiraron de `main`;
+[HISTORIAL.md](HISTORIAL.md) dice dónde consultarlos.
 
 ## Llegar al código vigente
 
@@ -97,9 +100,9 @@ Reporta SHA, comandos, resultados y lo que no verificaste. Datos siempre fictici
 2. Sube la rama y abre el PR contra **`main`**, con el problema, el comportamiento
    resultante y las pruebas. Nunca hagas push directo a `main`.
 3. Corrige hallazgos que puedan romper el uso, permisos o datos; espera CI verde.
-4. El responsable integra lo revisado (jp7ao también puede fusionar sus propios
-   PRs con CI en verde; ver `AGENTS.md`) y, con autorización de publicación para
-   esa tarea, despliega manualmente el SHA exacto desde `main` en Render.
+4. Claude Code fusiona lo revisado con CI en verde, por merge commit (ver
+   `AGENTS.md`), y entrega al propietario el SHA y la nota de despliegue. El
+   propietario despliega manualmente ese SHA exacto desde `main` en Render.
 5. Comprueba en el sitio el recorrido afectado. Para cambios del operador,
    incluye su rol. Una comprobación alojada no certifica todos los flujos.
 
@@ -114,7 +117,7 @@ autorizar operaciones de escritura sobre este repositorio; un error al subir
 puede proceder de esa autenticación aunque la membresía sea correcta.
 Editar workflows puede exigir permisos adicionales de la credencial usada.
 
-GitHub no concede acceso a Render, Neon o Supabase. El responsable conserva
+GitHub no concede acceso a Render, Neon o Supabase. El propietario conserva
 esos accesos y ejecuta las operaciones alojadas. No copies `.env.local`,
 `.cloud-access.txt`, contraseñas, cookies, tokens ni conexiones entre developers.
 

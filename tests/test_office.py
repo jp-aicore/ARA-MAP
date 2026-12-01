@@ -5,6 +5,7 @@ from __future__ import annotations
 import io
 import unittest
 import zipfile
+from unittest import mock
 
 import server  # noqa: F401 - enables the bundled openpyxl, used to write a real workbook
 from server import kmz, office
@@ -90,6 +91,18 @@ class OfficeRecognition(unittest.TestCase):
         with zipfile.ZipFile(io.BytesIO(bytes(data))) as zf:
             self.assertTrue(zf.getinfo("[Content_Types].xml").flag_bits & 0x1)
         self.refused(bytes(data), "contraseña")
+
+
+class FixturePackages(unittest.TestCase):
+    def test_a_package_is_the_same_bytes_whenever_it_is_built(self):
+        # Tests build a package, upload it, then build it again to compare the
+        # download. A member stamped with the current time made those differ
+        # whenever the two builds straddled a two-second ZIP time boundary.
+        with mock.patch("time.time", return_value=1_790_000_000.0):
+            antes = op.docx()
+        with mock.patch("time.time", return_value=1_790_000_003.0):
+            despues = op.docx()
+        self.assertEqual(antes, despues)
 
 
 if __name__ == "__main__":

@@ -31,11 +31,18 @@ def rels(target: str) -> bytes:
 
 
 def paquete(miembros: dict[str, bytes]) -> bytes:
+    """A ZIP of ``miembros``. Every member carries one fixed date, so building
+    the same package twice gives the same bytes: tests compare a download with
+    a package built again after the upload."""
     salida = io.BytesIO()
     with zipfile.ZipFile(salida, "w", zipfile.ZIP_DEFLATED) as zf:
         for nombre, datos in miembros.items():
-            zf.writestr(nombre, datos)
+            zf.writestr(zipfile.ZipInfo(nombre, date_time=FECHA), datos,
+                        compress_type=zipfile.ZIP_DEFLATED)
     return salida.getvalue()
+
+
+FECHA = (2026, 10, 9, 0, 0, 0)
 
 
 def docx(texto: str = "Documento ficticio", **cambios: bytes) -> bytes:
