@@ -31,7 +31,8 @@ from unittest.mock import patch
 from urllib.parse import quote
 
 from server import app as app_module
-from server import auth, db
+from server import auth, carga_maestra, db
+from server.matching import dedupe_key
 from tests.support import TEST_PASSWORD
 from tests.test_roles_y_bases import Escenario, filas, nuevo, sql
 
@@ -277,6 +278,37 @@ class Piloto(Escenario, unittest.TestCase):
             "SELECT asking_price FROM inventory_revision WHERE terreno = ?",
             ("Predio Ficticio 001",)).fetchall())
         self.assertEqual([p["asking_price"] for p in precio], [self.datos[0]["asking_price"]])
+
+    def test_a_rerun_compares_against_every_row_of_its_base_and_no_other(self):
+        # More rows than one list page (200): the whole base is compared.
+        datos = terrenos(250)
+        otra = self.crear_base("Otra Base Ficticia")
+        self.cargar(datos=datos[:5], base=otra)
+        salida = self.cargar(datos=datos)
+        self.assertIn("Filas leídas: 250 · creadas: 250 · omitidas por duplicadas: 0", salida)
+        salida = self.cargar(datos=datos)
+        self.assertIn("Filas leídas: 250 · creadas: 0 · omitidas por duplicadas: 250", salida)
+        self.assertEqual((self.en_maestra(), self.en_maestra(otra)), (250, 5))
+
+    def test_the_comparison_reads_the_base_in_one_query(self):
+        # The list's pages each recount the view and rebuild its filters; read
+        # page by page, a base of 45,000 terrains took minutes to compare.
+        self.cargar(datos=terrenos(250))
+        consultas = []
+
+        def contar(conn):
+            conn.set_trace_callback(consultas.append)
+            try:
+                return carga_maestra.existentes(conn, self.base_piloto)
+            finally:
+                conn.set_trace_callback(None)
+        existentes = sql(contar)
+        self.assertEqual(len(consultas), 1)
+        self.assertEqual(len(existentes), 250)
+        uno = next(e for e in existentes if e["terreno"] == "Predio Ficticio 001")
+        self.assertEqual((uno["superficie_m2"], uno["asking_price"], uno["clave_dedupe"]),
+                         (1010.0, 501000.0,
+                          dedupe_key("Predio Ficticio 001", "Nuevo León", "Apodaca")))
 
     def test_an_unknown_or_ambiguous_base_is_refused(self):
         with self.assertRaises(SystemExit) as caso:
