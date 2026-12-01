@@ -59,6 +59,21 @@ def get(conn: DatabaseConnection, inventory_id: str) -> dict[str, Any] | None:
     return _dtos(conn, [row])[0] if row else None
 
 
+def borradores_de_base(conn: DatabaseConnection, base_id: str) -> list[dict[str, Any]]:
+    """The id and draft fields of every terrain in one work base, in one query.
+
+    What a bulk load compares its rows against. listar() would page through
+    the base recounting it and rebuilding its facets on every page, minutes
+    for a base of tens of thousands; this reads only what the comparison uses.
+    Same order as listar()'s default (by id).
+    """
+    rows = conn.execute(
+        "SELECT t.id, " + ", ".join(f"d.{f}" for f in REVISION_FIELDS) + _FROM
+        + " WHERE t.base_id = ? ORDER BY t.id", (base_id,)).fetchall()
+    return [{"id": r["id"], **{f: r[f] for f in REVISION_FIELDS},
+             "price_on_request": bool(r["price_on_request"])} for r in rows]
+
+
 class CursorError(ValueError):
     """A list cursor that is malformed or belongs to another sort order."""
 

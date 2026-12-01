@@ -83,15 +83,5 @@ def cargar(conn: DatabaseConnection, base_id: str, records: Sequence[TerrainReco
 
 def existentes(conn: DatabaseConnection, base_id: str) -> list[dict[str, Any]]:
     """Every terrain of the base, shaped for classify()."""
-    consulta = inventario.parse_query(
-        {"limit": [str(inventario.MAX_LIST_LIMIT)]}, inventario.SCOPED_QUERY)
-    todos: list[dict[str, Any]] = []
-    while True:
-        pagina, _, cursor, _ = repo.listar(conn, consulta, base_id)
-        todos.extend(
-            {**t["draft"], "id": t["id"], "clave_dedupe": dedupe_key(
-                t["draft"]["terreno"] or "", t["draft"]["estado"], t["draft"]["municipio"])}
-            for t in pagina)
-        if cursor is None:
-            return todos
-        consulta = {**consulta, "cursor": cursor}
+    return [{**t, "clave_dedupe": dedupe_key(t["terreno"] or "", t["estado"], t["municipio"])}
+            for t in repo.borradores_de_base(conn, base_id)]
