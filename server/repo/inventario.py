@@ -421,18 +421,72 @@ def crear(conn: DatabaseConnection, fields: Mapping[str, Any], actor: Mapping[st
     return str(stored["id"] if "id" in stored else stored["terreno"]["id"]), True
 
 
+def crear_lote(conn: DatabaseConnection,
+               filas: Sequence[tuple[Mapping[str, Any], str, str]],
+               actor: Mapping[str, Any], base_id: str) -> list[str]:
+    """Create many draft records in one work base. ``filas`` holds each
+    record's (fields, idempotency key, request hash). Returns the new ids, in
+    order.
+
+    Each record gets exactly the rows crear() leaves -- idempotency row,
+    terrain, first revision, "create" event -- written as five batched
+    statements for the whole lot instead of eight round trips per record.
+    For bulk loads, whose keys are new: a key already stored fails the whole
+    batch with a unique violation instead of replaying, and nothing is written.
+    """
+    if not filas:
+        return []
+    ahora = db.now()
+    operation = f"create:{base_id}:{actor['id']}"
+    vacio = inventario.empty_draft()
+    ids: list[str] = []
+    resultados, terrenos, revisiones, borradores, eventos = [], [], [], [], []
+    columnas: list[str] = []
+    for fields, key, request_hash in filas:
+        inventory_id = str(uuid.uuid4())
+        ids.append(inventory_id)
+        draft = {**vacio, **fields}
+        columnas, valores = _revision_fila(inventory_id, 1, draft, {}, actor, ahora,
+                                           base_id=base_id)
+        revision_id = valores[0]
+        resultados.append((operation, key, request_hash, json.dumps({"id": inventory_id}),
+                           actor["id"], ahora))
+        terrenos.append((inventory_id, base_id, ahora, actor["id"], ahora, actor["id"]))
+        revisiones.append(tuple(valores))
+        borradores.append((revision_id, inventory_id))
+        cambios = {n: {"before": None, "after": v} for n, v in draft.items() if v != vacio[n]}
+        eventos.append((str(uuid.uuid4()), inventory_id, 1, "create", actor["id"],
+                        actor["display_name"], ahora, None, revision_id,
+                        json.dumps({"changes": cambios}, ensure_ascii=False)))
+    with db.transaction(conn):
+        conn.executemany(_INSERT_RESULTADO, resultados)
+        conn.executemany(_INSERT_TERRENO, terrenos)
+        conn.executemany(f"INSERT INTO inventory_revision ({', '.join(columnas)})"
+                         f" VALUES ({', '.join('?' for _ in columnas)})", revisiones)
+        conn.executemany("UPDATE inventory_terrain SET draft_revision_id = ? WHERE id = ?",
+                         borradores)
+        conn.executemany(_INSERT_EVENTO, eventos)
+    return ids
+
+
+_INSERT_RESULTADO = (
+    "INSERT INTO inventory_operation_result (operation, idempotency_key, request_hash,"
+    " result_json, actor_id, created_at) VALUES (?, ?, ?, ?, ?, ?)")
+_INSERT_TERRENO = (
+    "INSERT INTO inventory_terrain (id, version, base_id, created_at, created_by, updated_at,"
+    " updated_by) VALUES (?, 1, ?, ?, ?, ?, ?)")
+_INSERT_EVENTO = (
+    "INSERT INTO inventory_event (id, inventory_id, version, action, actor_id, actor_name, at,"
+    " before_revision_id, after_revision_id, details_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+
+
 def _create(conn: DatabaseConnection, fields: Mapping[str, Any], actor: Mapping[str, Any],
             operation: str, key: str, request_hash: str, base_id: str | None) -> str:
     ahora = db.now()
     inventory_id = str(uuid.uuid4())
-    conn.execute(
-        "INSERT INTO inventory_operation_result (operation, idempotency_key, request_hash,"
-        " result_json, actor_id, created_at) VALUES (?, ?, ?, ?, ?, ?)",
-        (operation, key, request_hash, json.dumps({"id": inventory_id}), actor["id"], ahora))
-    conn.execute(
-        "INSERT INTO inventory_terrain (id, version, base_id, created_at, created_by, updated_at,"
-        " updated_by) VALUES (?, 1, ?, ?, ?, ?, ?)",
-        (inventory_id, base_id, ahora, actor["id"], ahora, actor["id"]))
+    conn.execute(_INSERT_RESULTADO, (operation, key, request_hash,
+                                     json.dumps({"id": inventory_id}), actor["id"], ahora))
+    conn.execute(_INSERT_TERRENO, (inventory_id, base_id, ahora, actor["id"], ahora, actor["id"]))
     draft = {**inventario.empty_draft(), **fields}
     revision_id = _insert_revision(conn, inventory_id, 1, draft, {}, actor, ahora, base_id=base_id)
     conn.execute("UPDATE inventory_terrain SET draft_revision_id = ? WHERE id = ?",
@@ -645,29 +699,37 @@ def _insert_revision(conn: DatabaseConnection, inventory_id: str, number: int,
                      draft: Mapping[str, Any], stamps: Mapping[str, Mapping[str, str]],
                      actor: Mapping[str, Any], ahora: str, extra_json: str | None = None,
                      base_id: str | None = None, custom_json: str = "{}") -> str:
-    revision_id = str(uuid.uuid4())
+    columns, params = _revision_fila(inventory_id, number, draft, stamps, actor, ahora,
+                                     extra_json, base_id, custom_json)
+    conn.execute(f"INSERT INTO inventory_revision ({', '.join(columns)})"
+                 f" VALUES ({', '.join('?' for _ in columns)})", tuple(params))
+    return str(params[0])
+
+
+def _revision_fila(inventory_id: str, number: int, draft: Mapping[str, Any],
+                   stamps: Mapping[str, Mapping[str, str]], actor: Mapping[str, Any], ahora: str,
+                   extra_json: str | None = None, base_id: str | None = None,
+                   custom_json: str = "{}") -> tuple[list[str], list[Any]]:
+    """The columns and values of a new revision row; its id is the first value."""
     values = {f: draft[f] for f in REVISION_FIELDS}
     values["price_on_request"] = 1 if draft["price_on_request"] else 0
     columns = ["id", "inventory_id", "revision_number", *REVISION_FIELDS, "extra_json",
-               "base_id", "custom_json", "price_confirmed_at", "price_confirmed_by", "availability_confirmed_at",
-               "availability_confirmed_by", "created_at", "created_by"]
-    params = [revision_id, inventory_id, number, *values.values(), extra_json,
-              base_id, custom_json, stamps.get("price", {}).get("at"), stamps.get("price", {}).get("id"),
-              stamps.get("availability", {}).get("at"), stamps.get("availability", {}).get("id"),
-              ahora, actor["id"]]
-    conn.execute(f"INSERT INTO inventory_revision ({', '.join(columns)})"
-                 f" VALUES ({', '.join('?' for _ in columns)})", tuple(params))
-    return revision_id
+               "base_id", "custom_json", "price_confirmed_at", "price_confirmed_by",
+               "availability_confirmed_at", "availability_confirmed_by", "created_at",
+               "created_by"]
+    params = [str(uuid.uuid4()), inventory_id, number, *values.values(), extra_json,
+              base_id, custom_json, stamps.get("price", {}).get("at"),
+              stamps.get("price", {}).get("id"), stamps.get("availability", {}).get("at"),
+              stamps.get("availability", {}).get("id"), ahora, actor["id"]]
+    return columns, params
 
 
 def _event(conn: DatabaseConnection, inventory_id: str, version: int, action: str,
            actor: Mapping[str, Any], ahora: str, before: str | None, after: str | None,
            details: Mapping[str, Any]) -> None:
-    conn.execute(
-        "INSERT INTO inventory_event (id, inventory_id, version, action, actor_id, actor_name, at,"
-        " before_revision_id, after_revision_id, details_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-        (str(uuid.uuid4()), inventory_id, version, action, actor["id"], actor["display_name"],
-         ahora, before, after, json.dumps(details, ensure_ascii=False)))
+    conn.execute(_INSERT_EVENTO, (str(uuid.uuid4()), inventory_id, version, action, actor["id"],
+                                  actor["display_name"], ahora, before, after,
+                                  json.dumps(details, ensure_ascii=False)))
 
 
 def _unique_violation(exc: Exception) -> bool:

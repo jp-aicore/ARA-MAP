@@ -63,6 +63,7 @@ def cargar(conn: DatabaseConnection, base_id: str, records: Sequence[TerrainReco
     one line per skipped duplicate."""
     nuevas = 0
     omitidas: list[str] = []
+    lote: list[tuple[dict[str, Any], str, str]] = []
     for decision in classify(records, existentes(conn, base_id)):
         record = records[decision.incoming_index]
         if decision.disposition is not Disposition.NUEVA:
@@ -77,8 +78,17 @@ def cargar(conn: DatabaseConnection, base_id: str, records: Sequence[TerrainReco
             pedido = hashlib.sha256(json.dumps(
                 {"base": base_id, "campos": campos}, sort_keys=True,
                 ensure_ascii=False).encode("utf-8")).hexdigest()
-            repo.crear(conn, campos, actor, f"carga-{uuid.uuid4()}", pedido, base_id)
+            lote.append((campos, f"carga-{uuid.uuid4()}", pedido))
+            if len(lote) == LOTE:
+                repo.crear_lote(conn, lote, actor, base_id)
+                lote = []
+    repo.crear_lote(conn, lote, actor, base_id)
     return nuevas, omitidas
+
+
+# Records created per batched write: large enough to amortize the round trips,
+# small enough to keep each statement's parameters modest.
+LOTE = 1000
 
 
 def existentes(conn: DatabaseConnection, base_id: str) -> list[dict[str, Any]]:

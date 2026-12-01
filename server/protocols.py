@@ -16,6 +16,8 @@ class DatabaseConnection(Protocol):
 
     def execute(self, statement: str, params: Any = ...) -> Any: ...
 
+    def executemany(self, statement: str, seq_of_params: Any) -> Any: ...
+
 
 class ParseNoteLike(Protocol):
     """A cell whose text could not be read as a number."""

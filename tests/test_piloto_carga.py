@@ -33,6 +33,7 @@ from urllib.parse import quote
 from server import app as app_module
 from server import auth, carga_maestra, db
 from server.matching import dedupe_key
+from server.repo import inventario as repo_inventario
 from tests.support import TEST_PASSWORD
 from tests.test_roles_y_bases import Escenario, filas, nuevo, sql
 
@@ -309,6 +310,40 @@ class Piloto(Escenario, unittest.TestCase):
         self.assertEqual((uno["superficie_m2"], uno["asking_price"], uno["clave_dedupe"]),
                          (1010.0, 501000.0,
                           dedupe_key("Predio Ficticio 001", "Nuevo León", "Apodaca")))
+
+    def test_a_batch_leaves_the_rows_one_create_leaves(self):
+        campos = {"terreno": "Predio Ficticio Lote", "estado": "Jalisco", "municipio": "Zapopan",
+                  "superficie_m2": 1234.5, "asking_price": 999000.0, "lat": 20.7, "lon": -103.4}
+        actor = {"id": self.ids["ada"], "display_name": "Ada Ficticia"}
+
+        def crear_ambos(conn):
+            uno, _ = repo_inventario.crear(conn, campos, actor, "k-uno", "h", self.base_piloto)
+            [otro] = repo_inventario.crear_lote(conn, [(campos, "k-otro", "h")], actor,
+                                                self.base_piloto)
+            return uno, otro
+        uno, otro = sql(crear_ambos)
+        variables = {"id", "inventory_id", "draft_revision_id", "after_revision_id",
+                     "idempotency_key", "result_json", "created_at", "updated_at", "at"}
+
+        def filas_de(terreno):
+            def leer(conn):
+                revision = conn.execute("SELECT draft_revision_id FROM inventory_terrain"
+                                        " WHERE id = ?", (terreno,)).fetchone()[0]
+                return {
+                    "terrain": dict(conn.execute("SELECT * FROM inventory_terrain WHERE id = ?",
+                                                 (terreno,)).fetchone()),
+                    "revision": dict(conn.execute("SELECT * FROM inventory_revision WHERE id = ?",
+                                                  (revision,)).fetchone()),
+                    "event": dict(conn.execute("SELECT * FROM inventory_event"
+                                               " WHERE inventory_id = ?", (terreno,)).fetchone()),
+                    "result": dict(conn.execute(
+                        "SELECT * FROM inventory_operation_result WHERE result_json LIKE ?",
+                        (f'%{terreno}%',)).fetchone()),
+                }
+            return {tabla: {k: v for k, v in fila.items() if k not in variables}
+                    for tabla, fila in sql(leer).items()}
+        self.assertEqual(filas_de(otro), filas_de(uno))
+        self.assertEqual(self.en_maestra(), 2)
 
     def test_an_unknown_or_ambiguous_base_is_refused(self):
         with self.assertRaises(SystemExit) as caso:
