@@ -87,6 +87,25 @@ class InventarioPostgres(unittest.TestCase):
         with db.session() as conn:
             return repo.get(conn, inventory_id)
 
+    def test_a_batch_creates_every_record_and_a_repeated_key_writes_nothing(self):
+        from server.repo import maestra
+        with db.session() as conn:
+            base = maestra.crear(conn, "Base Ficticia", self.actors[0])["id"]
+            filas = [({"terreno": f"Lote {i}", "estado": "Jalisco", "superficie_m2": 100.0 + i},
+                      f"k{i}", "h") for i in range(3)]
+            ids = repo.crear_lote(conn, filas, self.actors[0], base)
+        self.assertEqual([self.get(i)["draft"]["terreno"] for i in ids], ["Lote 0", "Lote 1", "Lote 2"])
+        self.assertEqual({self.get(i)["base_id"] for i in ids}, {base})
+        for tabla in ("inventory_terrain", "inventory_revision", "inventory_event",
+                      "inventory_operation_result"):
+            self.assertEqual(self.count(tabla), 3)
+        # A key already stored: the whole batch fails and leaves nothing behind.
+        import psycopg
+        with self.assertRaises(psycopg.errors.UniqueViolation), db.session() as conn:
+            repo.crear_lote(conn, [({"terreno": "Nuevo"}, "k9", "h"),
+                                   ({"terreno": "Repetido"}, "k1", "h")], self.actors[0], base)
+        self.assertEqual(self.count("inventory_terrain"), 3)
+
     def test_create_edit_conflict_and_history(self):
         t = self.create({"terreno": "Lote", "asking_m2": 122.5, "moneda": "USD"}, key="pg-clave-1")
         with db.session() as conn:

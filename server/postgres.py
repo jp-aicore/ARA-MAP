@@ -99,6 +99,16 @@ class Connection:
             statement = statement.rstrip().rstrip(";") + " RETURNING id"
         return Cursor(self.raw.execute(statement, params), generated)
 
+    def executemany(self, statement: str, seq_of_params: Any) -> None:
+        """One statement for many positional parameter rows, sent by psycopg
+        as a pipeline: one network round trip per batch instead of per row.
+        Not for tables whose id the database generates (nothing is returned)."""
+        match = re.match(r"\s*INSERT\s+INTO\s+(\w+)", statement, re.I)
+        if match and match.group(1) in ID_TABLES:
+            raise ValueError("executemany returns no generated ids")
+        with self.raw.cursor() as cursor:
+            cursor.executemany(statement.replace("?", "%s"), seq_of_params)
+
 
 # Idle connections kept for the next session: each new one to the cloud
 # database costs a network and TLS handshake. One idle longer than INACTIVA_MAX
