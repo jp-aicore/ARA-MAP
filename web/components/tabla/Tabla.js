@@ -116,6 +116,11 @@ export function createTabla({
   let pagina = { filas: [], total: 0, facets: {}, siguiente: null };
   let cursor = null;
   let anteriores = [];            // cursors of the pages before this one
+  // Set by paginar(): the next load only turns the page. It asks for no total
+  // or facets and keeps the current ones (heredado), which the same filters
+  // leave unchanged.
+  let soloPagina = false;
+  let heredado = null;
   let nuevos = new Set();         // ids created on this page, shown until it reloads
   let editando = null;            // { id, col, campo, inicial }
   let foco = null;                // { id, colId } of the last focused cell
@@ -606,13 +611,15 @@ export function createTabla({
    * a cursor belongs to the scope, filters and order it came from. */
   async function cambiar(aplicar, { mismaPagina = false } = {}) {
     if (!(await puedeSalir())) { sincronizarControles(); return; }
-    const previo = { definiciones, cursor, anteriores };
+    const previo = { definiciones, cursor, anteriores, total: pagina.total, facets: pagina.facets };
     limpiarAlcance(false);
     definiciones = previo.definiciones;
     if (mismaPagina) ({ cursor, anteriores } = previo);
     // What is typed in the search box counts even if its own timer had not fired yet.
     consulta = { ...consulta, q: buscar.value };
     aplicar();
+    heredado = soloPagina && cursor ? { total: previo.total, facets: previo.facets } : null;
+    soloPagina = false;
     // A gathering for the query being left stops now, and the map never keeps
     // the old query's rows while the new page loads.
     if (reunion && reunion.clave !== claveConjunto()) soltarReunion();
@@ -631,7 +638,8 @@ export function createTabla({
     if (paso > 0 && !pagina.siguiente) return;
     if (paso < 0 && !anteriores.length) return;
     const pila = paso > 0 ? [...anteriores, cursor] : anteriores.slice(0, -1);
-    cambiar(() => { cursor = destino ?? null; anteriores = pila; }).then(() => lienzo.scrollTo?.({ top: 0 }));
+    cambiar(() => { cursor = destino ?? null; anteriores = pila; soloPagina = true; })
+      .then(() => lienzo.scrollTo?.({ top: 0 }));
   }
 
   function sincronizarControles() {
@@ -651,19 +659,24 @@ export function createTabla({
     carga?.abort();
     carga = new AbortController();
     const { signal } = carga;
+    const resumen = !heredado;
+    const previo = heredado;
+    heredado = null;
     errorDeCarga = null;
     decir("Cargando…");
     lienzo.setAttribute("aria-busy", "true");
     try {
       const [lista, cols] = await Promise.all([
-        api.tablaLista(rutaDeLista(vista), consultaDeLista(vista, consulta, cursor), signal),
+        api.tablaLista(rutaDeLista(vista), consultaDeLista(vista, consulta, cursor, { resumen }), signal),
         esGlobal(vista) ? null : api.columnas(vista, signal),
       ]);
       if (!vivo || gen !== generacion) return;
       if (cols) definiciones = cols.columnas ?? [];
       columnas = columnasDe(vista, definiciones);
       pagina = {
-        filas: lista.terrenos ?? [], total: lista.total ?? 0, facets: lista.facets ?? {},
+        filas: lista.terrenos ?? [],
+        total: resumen ? lista.total ?? 0 : previo.total,
+        facets: resumen ? lista.facets ?? {} : previo.facets,
         siguiente: lista.next_cursor ?? null,
       };
       perdidas = 0;
@@ -857,7 +870,7 @@ export function createTabla({
     decir("Reuniendo los terrenos de esta vista…");
     try {
       const r = conjuntoVigente() && !conjunto.incompleto ? { terrenos: conjunto.filas } : await reunirPaginas(
-        (siguiente) => api.tablaLista(rutaDeLista(deVista), consultaDeLista(deVista, deConsulta, siguiente, { mapa: true })),
+        (siguiente) => api.tablaLista(rutaDeLista(deVista), consultaDeLista(deVista, deConsulta, siguiente, { mapa: true, resumen: !siguiente })),
         { maximo: MAXIMO_MAPA });
       if (!vivo || claveConjunto() !== clave) return;
       for (const t of r.terrenos) marcar(t, true);
@@ -1115,7 +1128,7 @@ export function createTabla({
     pintarAvisoMapa();
     try {
       const r = await reunirPaginas(
-        (siguiente) => api.tablaLista(rutaDeLista(deVista), consultaDeLista(deVista, deConsulta, siguiente, { mapa: true }),
+        (siguiente) => api.tablaLista(rutaDeLista(deVista), consultaDeLista(deVista, deConsulta, siguiente, { mapa: true, resumen: !siguiente }),
           control.signal),
         {
           maximo: MAXIMO_MAPA,

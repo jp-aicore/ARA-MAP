@@ -214,8 +214,10 @@ export const ORDENES = Object.freeze([
 /** The map's pages: the server's largest, without what only the grid shows. */
 export const PAGINA_MAPA = 1000;
 
-/** ``mapa``: one of the map's light pages (mapa=1) instead of a grid page. */
-export function consultaDeLista(vista, consulta, cursor = null, { mapa = false } = {}) {
+/** ``mapa``: one of the map's light pages (mapa=1) instead of a grid page.
+ * ``resumen: false``: no total and no facets (resumen=0), for a page after
+ * the first, whose total and filter options still hold. */
+export function consultaDeLista(vista, consulta, cursor = null, { mapa = false, resumen = true } = {}) {
   const c = { ...CONSULTA_VACIA, ...consulta };
   const q = new URLSearchParams();
   if (c.q.trim()) q.set("q", c.q.trim());
@@ -228,6 +230,7 @@ export function consultaDeLista(vista, consulta, cursor = null, { mapa = false }
   if (c.sort && c.sort !== "id") q.set("sort", c.sort);
   if (mapa) q.set("mapa", "1");
   q.set("limit", String(mapa ? PAGINA_MAPA : LIMITES.includes(c.limit) ? c.limit : LIMITE_INICIAL));
+  if (!resumen) q.set("resumen", "0");
   if (cursor) q.set("cursor", cursor);
   return q.toString();
 }

@@ -203,13 +203,13 @@ def _exportar_vista(request: Request, permitidos: tuple[str, ...],
         try:
             consulta = inventario.parse_query(
                 {**crudo, "limit": [str(inventario.MAX_LIST_LIMIT)]}, permitidos)
+            # The export writes rows only: no page needs the count or facets.
+            consulta = {**consulta, "resumen": False}
         except inventario.QueryError as exc:
             raise ApiError("Filtros inválidos.", 422,
                            {"code": "validation_failed", "fields": exc.errors}) from None
         nombres = {b["id"]: b["nombre"] for b in repo_maestra.listar(conn, None)}
         filas: list[dict[str, Any]] = []
-        # ponytail: listar also counts and gathers facets on every 200-row page;
-        # a count-free variant in server/repo if exports get slow.
         while True:
             pagina, _, cursor, _ = repo_inventario.listar(conn, consulta, base_id)
             filas.extend({**t["draft"], "base_id": t.get("base_id"),

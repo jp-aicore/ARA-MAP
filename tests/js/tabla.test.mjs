@@ -101,6 +101,10 @@ test("a list query is one bounded page; filters and order are the server's", () 
   assert.equal(consultaDeLista(BASE, { tipo_terreno: ["Industrial", "Agrícola"] }),
     "tipo_terreno=Industrial&tipo_terreno=Agr%C3%ADcola&limit=100");
   assert.equal(consultaDeLista(BASE, { tipo_terreno: [] }), "limit=100");
+  // Turning a page asks for no total or facets: page one's still hold.
+  assert.equal(consultaDeLista(BASE, {}, "CUR", { resumen: false }), "limit=100&resumen=0&cursor=CUR");
+  assert.equal(consultaDeLista(BASE, {}, "CUR", { mapa: true, resumen: false }),
+    "mapa=1&limit=1000&resumen=0&cursor=CUR");
   assert.equal(rutaDeLista("maestra"), "/inventario/terrenos");
   assert.equal(rutaDeLista(BASE), `/maestra/bases/${BASE}/terrenos`);
 });
