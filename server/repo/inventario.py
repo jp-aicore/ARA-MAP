@@ -90,8 +90,10 @@ _ESTADOS_DE_PUBLICACION = {
 
 
 def listar(conn: DatabaseConnection, q: Mapping[str, Any], base_id: str | None = None,
-           ) -> tuple[list[dict[str, Any]], int, str | None, dict[str, Any]]:
+           ) -> tuple[list[dict[str, Any]], int | None, str | None, dict[str, Any]]:
     """One page of a terrain list: (records, total, next cursor, facets).
+    With q["resumen"] false the total is None and the facets empty: neither
+    is computed.
 
     ``base_id`` confines the whole query to one work base: the caller has
     already been authorized for it. None is the administrators' master table.
@@ -111,7 +113,9 @@ def listar(conn: DatabaseConnection, q: Mapping[str, Any], base_id: str | None =
     pagina_sql = (_SELECT.rstrip().replace("SELECT ", f"SELECT {clave} AS orden_clave, ", 1)
                   + donde + tras + orden)
 
-    total = conn.execute("SELECT COUNT(*) AS n" + _FROM + donde, params).fetchone()["n"]
+    resumen = q.get("resumen", True)
+    total = (int(conn.execute("SELECT COUNT(*) AS n" + _FROM + donde, params).fetchone()["n"])
+             if resumen else None)
     rows = conn.execute(pagina_sql + " LIMIT ?", (*params, *p_tras, q["limit"] + 1)).fetchall()
 
     pagina = rows[:q["limit"]]
@@ -120,9 +124,9 @@ def listar(conn: DatabaseConnection, q: Mapping[str, Any], base_id: str | None =
         ultimo = pagina[-1]
         siguiente = ultimo["id"] if q["sort"] == "id" else _cursor(q["sort"], ultimo)
     # The map's pages (mapa=1) need no facets: the table's own page has them.
-    facetas = {} if q.get("mapa") else _facetas(conn, q, " WHERE " + " AND ".join(candidatos),
-                                                 p_candidatos)
-    return _dtos(conn, pagina), int(total), siguiente, facetas
+    facetas = ({} if q.get("mapa") or not resumen
+               else _facetas(conn, q, " WHERE " + " AND ".join(candidatos), p_candidatos))
+    return _dtos(conn, pagina), total, siguiente, facetas
 
 
 def _candidatos(q: Mapping[str, Any], base_id: str | None) -> tuple[list[str], tuple[Any, ...]]:

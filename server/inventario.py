@@ -260,7 +260,7 @@ PUBLIC_QUERY = ("q", "estado", "municipio", "area_min_m2", "area_max_m2", "moned
                 "price_min", "price_max", "price_basis", "cursor", "limit")
 # One work base's list. "sort" names a key of SORTS, "-" in front for descending.
 SCOPED_QUERY = (*PUBLIC_QUERY, "publication_state", "availability", "attention",
-                "tipo_terreno", "sort", "mapa")
+                "tipo_terreno", "sort", "mapa", "resumen")
 # The administrators' master table adds the base filter: base ids and/or
 # SIN_ASIGNAR for records that belong to no base.
 INTERNAL_QUERY = (*SCOPED_QUERY, "base")
@@ -296,6 +296,11 @@ def parse_query(raw: Mapping[str, Sequence[str]], allowed: Sequence[str]) -> dic
     if single.get("mapa", "0") not in ("0", "1"):
         errors["mapa"] = "Usa 1 o 0."
     q["mapa"] = single.get("mapa") == "1"
+    # resumen=0: no total and no facets. A client turning pages keeps page
+    # one's; recounting the whole view on every page was most of its cost.
+    if single.get("resumen", "1") not in ("0", "1"):
+        errors["resumen"] = "Usa 1 o 0."
+    q["resumen"] = single.get("resumen") != "0"
     maximo = MAX_MAP_LIMIT if q["mapa"] else MAX_LIST_LIMIT
     try:
         q["limit"] = int(single.get("limit") or DEFAULT_LIMIT)

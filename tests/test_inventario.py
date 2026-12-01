@@ -353,6 +353,31 @@ class InternalList(InventoryServer):
                     break
             self.assertEqual((paginas, vistos), (pages, sorted(ids)))
 
+    def test_a_page_without_its_summary_skips_the_count_and_facets(self):
+        # Turning a page: the client keeps page one's total and filter options,
+        # which recounting the whole view on every page made the slow part.
+        self.seed(3, estado="Jalisco")
+        ruta = "/api/inventario/terrenos?limit=2"
+        con = self.call("GET", ruta)[1]
+        sin = self.call("GET", ruta + "&resumen=0")[1]
+        self.assertEqual((con["total"], con["facets"]["estados"]), (3, ["Jalisco"]))
+        self.assertEqual((sin["total"], sin["facets"]), (None, {}))
+        self.assertEqual(([t["id"] for t in sin["terrenos"]], sin["next_cursor"]),
+                         ([t["id"] for t in con["terrenos"]], con["next_cursor"]))
+        siguiente = self.call("GET", f"{ruta}&resumen=0&cursor={con['next_cursor']}")[1]
+        self.assertEqual((len(siguiente["terrenos"]), siguiente["total"]), (1, None))
+        self.assertEqual(self.call("GET", ruta + "&resumen=1")[1]["total"], 3)
+        self.assertEqual(self.call("GET", ruta + "&resumen=no")[0], 422)
+
+        consultas = []
+        self.conn.set_trace_callback(consultas.append)
+        try:
+            repo.listar(self.conn, inventario.parse_query(
+                {"limit": ["2"], "resumen": ["0"]}, inventario.INTERNAL_QUERY))
+        finally:
+            self.conn.set_trace_callback(None)
+        self.assertFalse([c for c in consultas if "COUNT(" in c], consultas)
+
     def test_filters_facets_and_mixed_currency(self):
         self.seed(2, estado="Jalisco", municipio="Zapopan", asking_price=100, moneda="USD", superficie_m2=10)
         self.seed(1, estado="Jalisco", municipio="Tlajomulco", asking_price=100, moneda="MXN")
