@@ -314,6 +314,10 @@ class Proveedor(_ConS3, unittest.TestCase):
         self.assertFalse(ctx.exception.reintentar)
         with self.assertRaises(FalloAlmacenError):
             list(otro.listar("final/"))
+        for operacion in (otro.tamano_de, otro.borrar):     # HEAD alone cannot tell
+            with self.subTest(operacion=operacion.__name__), \
+                    self.assertRaises(FalloAlmacenError):
+                operacion("final/a/b")
 
     def test_lost_answers_on_writes_are_uncertain(self):
         for efecto in ("corte", 500, 503):
@@ -437,6 +441,12 @@ class PruebaDeBucket(_ConS3, unittest.TestCase):
                                              informar=lambda n, ok: vistos.append((n, ok))))
         self.assertIn(("un final nunca se sobrescribe", False), vistos)
         self.assertEqual(self.s3.objetos, {})
+
+    def test_cleanup_passes_when_an_early_check_wrote_nothing(self):
+        self.s3.falla("PUT", 403)
+        vistos: list[tuple[str, bool]] = []
+        self.assertFalse(probar_r2.comprobar(self.a, informar=lambda n, ok: vistos.append((n, ok))))
+        self.assertEqual(vistos[-1], ("borrar lo escrito", True))
 
     def test_a_bucket_with_attachments_is_refused(self):
         self.a.guardar_temporal("temporal/v1", [b"x"], 10)

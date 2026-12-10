@@ -223,6 +223,16 @@ class _LecturaTemporal(Lectura):
 
 # --------------------------------------------------------------------- store
 
+def _contexto_tls() -> ssl.SSLContext:
+    """Verified TLS. Uses certifi's CA bundle when installed (a python.org macOS
+    Python may have no usable system store), else the system's."""
+    try:
+        import certifi
+    except ImportError:
+        return ssl.create_default_context()
+    return ssl.create_default_context(cafile=certifi.where())
+
+
 class AlmacenR2:
     """One private R2 bucket. Thread-safe: every call opens its own connection.
 
@@ -239,7 +249,7 @@ class AlmacenR2:
         self._key_id = key_id
         self._secreto = secreto
         self._bucket = bucket
-        self._contexto = contexto
+        self._contexto = (contexto or _contexto_tls()) if self._https else None
 
     def close(self) -> None:
         """Nothing is held between calls."""
@@ -250,7 +260,7 @@ class AlmacenR2:
         if self._https:
             return http.client.HTTPSConnection(
                 self._servidor, self._puerto, timeout=_ESPERA, blocksize=BLOQUE_LECTURA,
-                context=self._contexto or ssl.create_default_context())
+                context=self._contexto)
         return http.client.HTTPConnection(self._servidor, self._puerto, timeout=_ESPERA,
                                           blocksize=BLOQUE_LECTURA)
 
@@ -429,34 +439,39 @@ class AlmacenR2:
 
     def tamano_de(self, clave: str) -> int | None:
         partes_de_clave(clave)
+        return self._tamano(clave, "tamano_de")
+
+    def _tamano(self, clave: str, operacion: str) -> int | None:
         conexion = None
         try:
             conexion, respuesta = self._enviar("HEAD", clave)
             respuesta.read()
-            # HEAD has no body, so a missing bucket also reads as an absent
-            # object here; GET and listing tell them apart (NoSuchBucket).
-            if respuesta.status == 404:
-                return None
-            if respuesta.status != 200:
-                raise _error_de_status(respuesta.status, "", escritura=False)
+            status = respuesta.status
+            if status not in (200, 404):
+                raise _error_de_status(status, "", escritura=False)
             tamano = _entero(respuesta.getheader("content-length"))
         except AlmacenError as exc:
-            _registrar("tamano_de", exc)
+            _registrar(operacion, exc)
             raise
         except Exception as exc:
             error = FalloAlmacenError(proveedor="transporte")
-            _registrar("tamano_de", error)
+            _registrar(operacion, error)
             raise error from exc
         finally:
             if conexion is not None:
                 conexion.close()
+        if status == 404:
+            # HEAD has no body, so a missing bucket also answers 404. A one-key
+            # listing tells them apart: it fails with NoSuchBucket.
+            self._pagina({"list-type": "2", "prefix": clave, "max-keys": "1"})
+            return None
         if tamano is None or tamano < 0:
             raise FalloAlmacenError(reintentar=False, proveedor="head/sin-tamano")
         return tamano
 
     def borrar(self, clave: str) -> bool:
         partes_de_clave(clave)
-        if self.tamano_de(clave) is None:
+        if self._tamano(clave, "borrar") is None:
             return False
         self._quitar(clave)
         return True

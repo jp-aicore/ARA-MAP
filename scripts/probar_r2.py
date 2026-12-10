@@ -143,8 +143,9 @@ def comprobar(almacen: Any, grande: bool = False,
             revisar("archivo de 25 MiB", archivo_grande)
     finally:
         def limpiar() -> bool:
-            borrados = [almacen.borrar(clave) for clave in escritas]
-            return all(almacen.tamano_de(clave) is None for clave in escritas) and any(borrados)
+            for clave in escritas:
+                almacen.borrar(clave)
+            return all(almacen.tamano_de(clave) is None for clave in escritas)
         revisar("borrar lo escrito", limpiar)
     return all(resultados)
 

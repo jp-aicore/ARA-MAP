@@ -21,7 +21,8 @@ si van a decidir algo con ellos.
 
 - **Sin método de pago en ninguna cuenta.** Sólo planes gratuitos: ninguna
   prueba que se convierta en pago, créditos, complementos, disco de pago ni
-  dominio. Si un proveedor pide tarjeta, detente e informa qué pantalla la pidió.
+  dominio. Si un proveedor pide tarjeta, detente e informa qué pantalla la pidió,
+  salvo en el caso de Cloudflare R2 que sigue.
 - **Excepción autorizada por el propietario: Cloudflare R2.** R2 pide un método
   de pago para activarse aunque no se rebase lo gratuito; lo paga Casas ARA.
   Incluye 10 GB al mes y después cobra unos USD 0.015 por GB al mes; descargar
@@ -162,7 +163,9 @@ Calcula una hora. Durante los pasos 4 a 8 nadie puede subir archivos.
    read -rs ARA_MAP_ARCHIVOS_R2_SECRET && export ARA_MAP_ARCHIVOS_R2_SECRET
    python3 scripts/probar_r2.py --grande
    ```
-   Debe terminar con 0 y todas las líneas en `OK`. Si «un final nunca se
+   Debe terminar con 0 y todas las líneas en `OK`. Si sólo dice `transporte`,
+   revisa la conexión y que tu Python valide certificados (con el de python.org
+   en macOS, ejecuta una vez su «Install Certificates.command»). Si «un final nunca se
    sobrescribe» falla, **detente**: sin esa garantía la aplicación podría
    reemplazar un archivo guardado. La prueba borra todo lo que escribió y se
    niega a correr en un bucket que ya tenga archivos.
@@ -188,7 +191,9 @@ Calcula una hora. Durante los pasos 4 a 8 nadie puede subir archivos.
    PDF y un KMZ de terrenos distintos. En el log de Render no debe aparecer
    `almacen r2: ... falló` ni `configuración incompleta`. Después borra
    `ARA_MAP_READ_ONLY`, inicia sesión de nuevo y sube un archivo de prueba a un
-   terreno de prueba.
+   terreno de prueba. Una subida que quedó a medias al congelar no se puede
+   completar: su parte temporal se quedó en Supabase. Se cancela y se sube de
+   nuevo, o expira sola.
 9. **Supabase queda intacto siete días** como respaldo. Para regresar dentro de
    ese plazo: vuelve a poner las variables de Supabase y quita las de R2. Lo que
    se haya subido mientras tanto sólo está en R2; cópialo antes con el mismo
