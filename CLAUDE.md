@@ -10,7 +10,7 @@ técnico del repositorio (ver «Roles» en AGENTS.md).
 - Lee `docs/DESARROLLO.md`. Parte de `origin/main` actualizado, abre un PR
   pequeño contra `main` por cada cambio y fusiónalo tú con CI verde.
 - El producto vigente es https://ara-map-piloto.onrender.com/, en Render +
-  Neon + Supabase Storage privado. Las antiguas asignaciones A/B y la
+  Neon + Cloudflare R2 privado (Supabase Storage hasta terminar la migración). Las antiguas asignaciones A/B y la
   supervisión de Codex son historia.
 - Las ramas creadas desde Claude Code usan el prefijo `claude/`.
 - La salida de `/graphify` (`graphify-out/`) es local y está en `.gitignore`.

@@ -9,7 +9,9 @@ nombre conserve «piloto».
 ## Para quien revisa este repositorio
 
 - **Lo vigente** es lo que describe este README: la aplicación en `server/` y
-  `web/`, publicada en Render, con Neon Postgres y Supabase Storage privado.
+  `web/`, publicada en Render, con Neon Postgres y archivos en un bucket privado de
+  Cloudflare R2 (antes Supabase Storage; ver la migración en
+  [docs/OPERACION.md](docs/OPERACION.md)).
   Lo que menciona Vercel, «Team A / Team B» o reportes con fecha es de una
   etapa anterior: [docs/HISTORIAL.md](docs/HISTORIAL.md) dice qué es y dónde
   quedó.
@@ -18,7 +20,7 @@ nombre conserve «piloto».
   Los terrenos y archivos reales viven sólo en la base y el almacenamiento del
   sitio, y se entregan aparte, por los canales de la empresa.
 - **El repositorio no contiene credenciales.** Para probarlo basta la ejecución
-  local de abajo, sin acceso a Render, Neon ni Supabase. `render.yaml` muestra
+  local de abajo, sin acceso a Render, Neon ni Cloudflare. `render.yaml` muestra
   qué variables necesita la nube, sólo sus nombres.
 - Para empezar: [Guía del portal](docs/GUIA_DEL_PORTAL.md) (uso),
   [Guía para developers](docs/DESARROLLO.md) (código y entrega) y
@@ -65,7 +67,8 @@ contorno anterior. Un terreno con contorno activo puede verse sin X/Y.
 
 - **Render Free** ejecuta `python -m server.hosted`.
 - **Neon Postgres** guarda cuentas, accesos, filas, revisiones y metadatos.
-- **Supabase Storage privado** guarda los bytes de PDF, JPG, Word, Excel, KMZ y KML.
+- **Cloudflare R2**, en un bucket privado, guarda los bytes de PDF, JPG, Word, Excel,
+  KMZ y KML (Supabase Storage hasta terminar la migración de docs/OPERACION.md).
 - Los datos y archivos alojados no dependen del disco de Render.
 - La ejecución local usa SQLite y almacenamiento local, separados del sitio.
 

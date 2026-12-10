@@ -177,7 +177,7 @@ class RecoveryChecks:
 
     def test_command_reads_the_database_and_never_prints_the_url(self):
         modulo = SimpleNamespace(fabrica_desde_entorno=lambda entorno: lambda: self.almacen)  # a factory
-        with patch.dict(sys.modules, {"server.almacen_supabase": modulo}):
+        with patch.dict(sys.modules, {"server.almacen_remoto": modulo}):
             codigo, salida, errores = ejecutar(self.origen() + ["--almacen-entorno", "--json"])
             self.assertEqual((codigo, errores), (0, ""))
             reporte = json.loads(salida)
@@ -462,7 +462,7 @@ class VerificacionChecks(unittest.TestCase):
         # The environment gives a factory; the command must build the store from it.
         con_fabrica = SimpleNamespace(fabrica_desde_entorno=lambda entorno: (
             lambda: AlmacenLocal(raiz)))
-        with patch.dict(sys.modules, {"server.almacen_supabase": con_fabrica}):
+        with patch.dict(sys.modules, {"server.almacen_remoto": con_fabrica}):
             self.assertEqual(ejecutar(base + ["--almacen-entorno"])[0], 1)   # one key removed
         from server.almacen import AlmacenNoConfiguradoError
 
@@ -470,12 +470,12 @@ class VerificacionChecks(unittest.TestCase):
             raise AlmacenNoConfiguradoError()
 
         sin_sdk_mod = SimpleNamespace(fabrica_desde_entorno=lambda entorno: sin_sdk)
-        with patch.dict(sys.modules, {"server.almacen_supabase": sin_sdk_mod}):
+        with patch.dict(sys.modules, {"server.almacen_remoto": sin_sdk_mod}):
             codigo, salida, errores = ejecutar(base + ["--almacen-entorno"])
         self.assertEqual((codigo, salida), (2, ""))
         self.assertIn("almacen_no_configurado", errores)
         sin_configurar = SimpleNamespace(fabrica_desde_entorno=lambda entorno: None)
-        with patch.dict(sys.modules, {"server.almacen_supabase": sin_configurar}):
+        with patch.dict(sys.modules, {"server.almacen_remoto": sin_configurar}):
             codigo, _, errores = ejecutar(base + ["--almacen-entorno"])
         self.assertEqual(codigo, 2)
         self.assertIn("no está configurado", errores)

@@ -9,9 +9,10 @@ restore target, at the same key:
     python3 scripts/restaurar_archivos.py CARPETA_EXPORTADA --almacen-local DESTINO
     python3 scripts/restaurar_archivos.py CARPETA_EXPORTADA --almacen-entorno
 
---almacen-entorno is the store named by ARA_MAP_ARCHIVOS_SUPABASE_URL, _KEY
-and _BUCKET in this shell: set them to the RESTORE target's values, never the
-live pilot's. Nothing in the export directory or in any database is modified.
+--almacen-entorno is the store named in this shell: ARA_MAP_ARCHIVOS_R2_URL,
+_KEY_ID, _SECRET and _BUCKET for Cloudflare R2, or ARA_MAP_ARCHIVOS_SUPABASE_URL,
+_KEY and _BUCKET for Supabase (never both; see server/almacen_remoto.py). Set
+them to the RESTORE target's values, never the live site's. Nothing in the export directory or in any database is modified.
 
 Each local file is checked against the manifest's size and SHA-256 before it
 is sent, and nothing is sent if any file is missing or different. Objects are
@@ -97,7 +98,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     destino.add_argument("--almacen-entorno", action="store_true")
     args = parser.parse_args(argv)
 
-    from server import almacen_supabase, recuperacion
+    from server import almacen_remoto, recuperacion
     from server.almacen import AlmacenError, AlmacenLocal
 
     carpeta = Path(args.carpeta).expanduser()
@@ -107,7 +108,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             raiz.mkdir(mode=0o700, exist_ok=True)
             almacen: Any = AlmacenLocal(raiz)
         else:
-            fabrica = almacen_supabase.fabrica_desde_entorno(os.environ)
+            fabrica = almacen_remoto.fabrica_desde_entorno(os.environ)
             if fabrica is None:
                 print("Error: el almacén remoto no está configurado en las variables de entorno.",
                       file=sys.stderr)
