@@ -9,8 +9,8 @@ archivo.
 ARA Map es el portal privado definitivo para registrar terrenos, editar su
 tabla y adjuntar PDF y KMZ. El sitio vigente es
 https://ara-map-piloto.onrender.com/; conserva «piloto» en su dirección, pero es
-el producto que se mantiene. Hosting: Render Free + Neon Postgres + Supabase
-Storage privado. La ejecución local usa SQLite y archivos locales de prueba.
+el producto que se mantiene. Hosting: Render + Neon Postgres + Cloudflare R2
+privado (Supabase Storage hasta terminar la migración de docs/OPERACION.md). La ejecución local usa SQLite y archivos locales de prueba.
 [README.md](README.md) describe el producto y
 [docs/DESARROLLO.md](docs/DESARROLLO.md) explica cómo trabajar en él.
 
@@ -98,10 +98,12 @@ Estas reglas no admiten excepción sin autorización explícita del dueño.
   `--url-env` apuntando a una base desechable.** Sin esa opción pueden usar la
   configuración de producción y modificar datos. No sirven como diagnóstico.
 - **No cambiar infraestructura de paso.** `render.yaml`, variables de Render,
-  Neon y Supabase se cambian sólo en una tarea y PR dedicados. No reabrir
+  Neon, Cloudflare y Supabase se cambian sólo en una tarea y PR dedicados. No reabrir
   Vercel/S3/Blob ni rediseñar transferencias sin un problema concreto.
 - **Sin tarjeta ni pagos.** Mantener los planes gratuitos; no contratar
   recursos, pruebas que se conviertan en pago ni ampliaciones de facturación.
+  Excepción autorizada por el propietario: Cloudflare R2, que pide método de
+  pago y lo paga Casas ARA. Cualquier otro gasto se pregunta antes.
 - **Un cambio de esquema es un paso de release.** Va con su migración, su
   prueba de migración y una nota en el PR para quien despliega. La base de
   producción puede ir versiones atrás de `main`.

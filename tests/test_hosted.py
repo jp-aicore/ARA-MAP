@@ -121,7 +121,9 @@ class Despliegue(unittest.TestCase):
         self.assertEqual([c for c in claves if c[1] == "value"], [("PYTHON_VERSION", "value", "3.12.15")])
         self.assertEqual({c[0] for c in claves if c[1:] == ("sync", "false")},
                          {"ARA_MAP_DATABASE_URL", "ARA_MAP_HOST_PUBLICO", "ARA_MAP_ARCHIVOS_SUPABASE_URL",
-                          "ARA_MAP_ARCHIVOS_SUPABASE_KEY", "ARA_MAP_ARCHIVOS_SUPABASE_BUCKET"})
+                          "ARA_MAP_ARCHIVOS_SUPABASE_KEY", "ARA_MAP_ARCHIVOS_SUPABASE_BUCKET",
+                          "ARA_MAP_ARCHIVOS_R2_URL", "ARA_MAP_ARCHIVOS_R2_KEY_ID",
+                          "ARA_MAP_ARCHIVOS_R2_SECRET", "ARA_MAP_ARCHIVOS_R2_BUCKET"})
 
     def test_hosted_requirements_are_exact_pins(self):
         lineas = [linea for linea in (self.raiz / "requirements-hosted.txt").read_text().splitlines()

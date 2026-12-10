@@ -1,7 +1,8 @@
 # Render configuration for the definitive private portal.
 # The existing service publishes reviewed commits from main manually.
-# Free plan, auto-deploy off, no disk or paid add-ons. Data and file bytes
-# remain in the existing Neon database and private Supabase bucket.
+# Free plan, auto-deploy off, no disk. Data lives in Neon; file bytes in a private
+# Cloudflare R2 bucket (Supabase Storage until the migration in
+# docs/OPERACION.md is finished).
 services:
   - type: web
     name: ara-map-piloto
@@ -21,6 +22,18 @@ services:
       # The service's own hostname only, without https:// or a path.
       - key: ARA_MAP_HOST_PUBLICO
         sync: false
+      # File store: set the four R2 variables OR the three Supabase ones, never
+      # both (the service then refuses to serve file content). R2_URL is the
+      # account's S3 endpoint, https://<account-id>.r2.cloudflarestorage.com.
+      - key: ARA_MAP_ARCHIVOS_R2_URL
+        sync: false
+      - key: ARA_MAP_ARCHIVOS_R2_KEY_ID
+        sync: false
+      - key: ARA_MAP_ARCHIVOS_R2_SECRET
+        sync: false
+      - key: ARA_MAP_ARCHIVOS_R2_BUCKET
+        sync: false
+      # Supabase: remove after the migration to R2.
       - key: ARA_MAP_ARCHIVOS_SUPABASE_URL
         sync: false
       - key: ARA_MAP_ARCHIVOS_SUPABASE_KEY

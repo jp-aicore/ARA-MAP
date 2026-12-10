@@ -86,7 +86,9 @@ de navegador se ejecutan por separado según `tests/e2e/README.md`.
 
 GitHub Actions verifica JavaScript y Python con Postgres 16 desechable.
 Los tests que requieren el SDK de Supabase pueden omitirse en CI porque el
-workflow actual sólo instala psycopg. Para cambios del adaptador o recuperación,
+workflow actual sólo instala psycopg. Los de Cloudflare R2
+(`tests/test_almacen_r2.py`) no se omiten: el adaptador usa sólo la biblioteca
+estándar y se prueba contra un S3 local que verifica cada firma. Para cambios del adaptador o recuperación,
 instala `requirements-hosted.txt` en un entorno local de pruebas y ejecuta los
 tests pertinentes; no atribuyas una omisión de CI a evidencia del proveedor.
 

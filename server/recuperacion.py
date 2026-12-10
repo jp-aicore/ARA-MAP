@@ -587,10 +587,10 @@ def _almacen_de(args: argparse.Namespace) -> Almacen:
         except AlmacenError as exc:
             raise UsoError(str(exc)) from None
     try:
-        modulo = importlib.import_module("server.almacen_supabase")
+        modulo = importlib.import_module("server.almacen_remoto")
     except ImportError:
         raise UsoError("Esta versión no incluye el almacén remoto"
-                       " (server.almacen_supabase).") from None
+                       " (server.almacen_remoto).") from None
     fabrica = modulo.fabrica_desde_entorno(os.environ)
     if fabrica is None:
         raise UsoError("El almacén remoto no está configurado en las variables de entorno.")
